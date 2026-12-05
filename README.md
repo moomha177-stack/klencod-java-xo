@@ -1,4 +1,4 @@
-# xo
+# XO
 
 مشروع Android Java أُنشئ بـ KlencodIDE.
 
