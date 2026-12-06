@@ -3,11 +3,11 @@ plugins {
 }
 
 android {
-    namespace "com.mohammed.xo3d"
+    namespace "com.mohammed"
     compileSdk 34
 
     defaultConfig {
-        applicationId "com.mohammed.xo3d"
+        applicationId "com.mohammed"
         minSdk 24
         targetSdk 34
         versionCode 1

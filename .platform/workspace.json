@@ -1,5 +1,341 @@
-{
-  "buildSystem": "native",
-  "language": "java",
-  "projectName": "xo"
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#10152b">
+<title>XO PRO</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;min-height:100vh;padding:20px;
+ display:flex;align-items:center;justify-content:center;
+ font-family:Tahoma,Arial,sans-serif;color:white;
+ background:radial-gradient(circle at top,#293d70,#10152b 70%);
 }
+.app{width:100%;max-width:440px;text-align:center}
+h1{font-size:40px;margin:5px;color:#62e5ff}
+.subtitle{color:#b8c9e9;margin-bottom:22px}
+.panel{
+ background:#202d4c;border:1px solid #40547b;
+ border-radius:20px;padding:16px;margin-bottom:15px;
+ box-shadow:0 8px 25px #0003
+}
+.modes{display:flex;gap:9px}
+button,select{font-family:inherit;cursor:pointer}
+.modes button{
+ flex:1;padding:13px;border:0;border-radius:12px;
+ background:#354565;color:white;font-weight:bold
+}
+.modes button.active{background:#00b9d7;color:#071a2b}
+select{
+ width:100%;padding:13px;margin-top:12px;
+ border:0;border-radius:12px;background:#354565;
+ color:white;font-size:15px
+}
+.scores{display:flex;justify-content:space-around}
+.scores div{color:#c5d4ef;font-size:13px}
+.scores strong{
+ display:block;font-size:28px;color:#65e5ff;margin-top:6px
+}
+.turn{font-size:18px;margin:20px 0;color:#dceaff}
+.board{
+ display:grid;grid-template-columns:repeat(3,1fr);
+ gap:10px;max-width:350px;margin:0 auto 20px
+}
+.cell{
+ aspect-ratio:1;border:2px solid #42577f;
+ border-radius:18px;background:#263858;color:white;
+ font-size:clamp(45px,14vw,70px);
+ font-weight:bold;transition:.2s
+}
+.cell:active{transform:scale(.94)}
+.cell.x{color:#57e1ff;text-shadow:0 0 15px #57e1ff77}
+.cell.o{color:#ffbd65;text-shadow:0 0 15px #ffbd6577}
+.cell.win{
+ background:#176b65;border-color:#80ffe2;
+ animation:pop .5s ease
+}
+@keyframes pop{
+ 50%{transform:scale(1.07)}
+}
+.message{
+ min-height:30px;color:#83ffe0;
+ font-weight:bold;font-size:18px;margin:8px
+}
+.actions{display:flex;gap:10px}
+.actions button{
+ flex:1;padding:14px;border:0;border-radius:12px;
+ background:#00b9d7;color:#071a2b;font-weight:bold
+}
+.actions .reset{background:#ffb65e}
+.footer{color:#8094bd;font-size:12px;margin-top:18px}
+</style>
+</head>
+
+<body>
+<div class="app">
+
+<h1>⚡ XO PRO</h1>
+<div class="subtitle">تحدَّ الذكاء وكن البطل!</div>
+
+<div class="panel">
+ <div class="modes">
+  <button id="computerBtn" class="active"
+   onclick="setMode('computer')">ضد الكمبيوتر</button>
+  <button id="twoBtn"
+   onclick="setMode('two')">لاعبان</button>
+ </div>
+
+ <select id="level">
+  <option value="easy">المستوى السهل</option>
+  <option value="medium" selected>المستوى المتوسط</option>
+  <option value="hard">المستوى الصعب</option>
+ </select>
+</div>
+
+<div class="panel scores">
+ <div>❌ اللاعب X<strong id="scoreX">0</strong></div>
+ <div>🤝 التعادل<strong id="scoreD">0</strong></div>
+ <div>⭕ اللاعب O<strong id="scoreO">0</strong></div>
+</div>
+
+<div class="turn" id="turn">دور اللاعب X</div>
+
+<div class="board" id="board"></div>
+
+<div class="message" id="message"></div>
+
+<div class="actions">
+ <button onclick="newGame()">🔄 لعبة جديدة</button>
+ <button class="reset" onclick="resetAll()">تصفير النتائج</button>
+</div>
+
+<div class="footer">XO PRO • استمتع باللعب دون إنترنت</div>
+</div>
+
+<script>
+let board=Array(9).fill('');
+let player='X';
+let mode='computer';
+let finished=false;
+let scores={X:0,O:0,D:0};
+
+const winningLines=[
+ [0,1,2],[3,4,5],[6,7,8],
+ [0,3,6],[1,4,7],[2,5,8],
+ [0,4,8],[2,4,6]
+];
+
+const boardElement=document.getElementById('board');
+
+function drawBoard(){
+ boardElement.innerHTML='';
+
+ board.forEach((value,index)=>{
+  const cell=document.createElement('button');
+  cell.className='cell';
+
+  if(value==='X')cell.classList.add('x');
+  if(value==='O')cell.classList.add('o');
+
+  cell.textContent=value;
+  cell.disabled=!!value||finished;
+
+  cell.onclick=()=>makeMove(index);
+
+  boardElement.appendChild(cell);
+ });
+}
+
+function getWinner(state){
+ for(const line of winningLines){
+  const [a,b,c]=line;
+
+  if(state[a]&&state[a]===state[b]&&state[b]===state[c]){
+   return {winner:state[a],line};
+  }
+ }
+ return null;
+}
+
+function makeMove(index){
+ if(finished||board[index])return;
+
+ board[index]=player;
+
+ const result=getWinner(board);
+
+ if(result){
+  finishGame(result.winner,result.line);
+  return;
+ }
+
+ if(board.every(Boolean)){
+  finishGame('D');
+  return;
+ }
+
+ player=player==='X'?'O':'X';
+ updateTurn();
+ drawBoard();
+
+ if(mode==='computer'&&player==='O'){
+  document.getElementById('turn').textContent='الكمبيوتر يفكر...';
+  setTimeout(computerMove,400);
+ }
+}
+
+function finishGame(result,line){
+ finished=true;
+
+ if(result==='D'){
+  scores.D++;
+  document.getElementById('message').textContent='🤝 تعادل! مباراة رائعة';
+ }else{
+  scores[result]++;
+  document.getElementById('message').textContent=
+   result==='X'?'🎉 اللاعب X فاز!':'🏆 '+(mode==='computer'?'الكمبيوتر فاز!':'اللاعب O فاز!');
+ }
+
+ if(line){
+  line.forEach(i=>{
+   boardElement.children[i].classList.add('win');
+  });
+ }
+
+ updateScores();
+ drawBoard();
+ document.getElementById('turn').textContent='انتهت المباراة';
+}
+
+function updateScores(){
+ document.getElementById('scoreX').textContent=scores.X;
+ document.getElementById('scoreO').textContent=scores.O;
+ document.getElementById('scoreD').textContent=scores.D;
+}
+
+function updateTurn(){
+ document.getElementById('turn').textContent=
+  'دور اللاعب '+player;
+}
+
+function computerMove(){
+ if(finished||mode!=='computer')return;
+
+ const level=document.getElementById('level').value;
+ let index;
+
+ if(level==='easy'){
+  index=randomMove();
+ }else if(level==='medium'){
+  index=Math.random()<0.55?bestMove():randomMove();
+ }else{
+  index=bestMove();
+ }
+
+ if(index!==undefined&&index!==null){
+  makeMove(index);
+ }
+}
+
+function randomMove(){
+ const empty=board
+  .map((v,i)=>v===''?i:null)
+  .filter(v=>v!==null);
+
+ return empty[Math.floor(Math.random()*empty.length)];
+}
+
+function minimax(state,isMax){
+ const result=getWinner(state);
+
+ if(result){
+  return result.winner==='O'?10:-10;
+ }
+
+ if(state.every(Boolean))return 0;
+
+ if(isMax){
+  let best=-Infinity;
+
+  for(let i=0;i<9;i++){
+   if(!state[i]){
+    state[i]='O';
+    best=Math.max(best,minimax(state,false));
+    state[i]='';
+   }
+  }
+  return best;
+ }else{
+  let best=Infinity;
+
+  for(let i=0;i<9;i++){
+   if(!state[i]){
+    state[i]='X';
+    best=Math.min(best,minimax(state,true));
+    state[i]='';
+   }
+  }
+  return best;
+ }
+}
+
+function bestMove(){
+ let best=-Infinity;
+ let move=null;
+
+ for(let i=0;i<9;i++){
+  if(!board[i]){
+   board[i]='O';
+   const score=minimax(board,false);
+   board[i]='';
+
+   if(score>best){
+    best=score;
+    move=i;
+   }
+  }
+ }
+ return move;
+}
+
+function setMode(newMode){
+ mode=newMode;
+
+ document.getElementById('computerBtn')
+  .classList.toggle('active',mode==='computer');
+
+ document.getElementById('twoBtn')
+  .classList.toggle('active',mode==='two');
+
+ document.getElementById('level').style.display=
+  mode==='computer'?'block':'none';
+
+ newGame();
+}
+
+function newGame(){
+ board=Array(9).fill('');
+ player='X';
+ finished=false;
+
+ document.getElementById('message').textContent='';
+ updateTurn();
+ drawBoard();
+}
+
+function resetAll(){
+ scores={X:0,O:0,D:0};
+ updateScores();
+ newGame();
+}
+
+document.getElementById('level').addEventListener('change',newGame);
+
+newGame();
+</script>
+</body>
+</html>
